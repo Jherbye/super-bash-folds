@@ -1,0 +1,33 @@
+name: Publish game
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npm run content:build
+      - run: npx vite build --base="/${{ github.event.repository.name }}/"
+      # The game asks for /assets/... from the domain root, so add the repo name.
+      - name: Fix image and sound paths
+        run: |
+          find dist -type f \( -name '*.js' -o -name '*.css' -o -name '*.html' -o -name '*.json' \) -print0 |
+            xargs -0 sed -i -E "s#([\"'\`(])/assets/#\1/${{ github.event.repository.name }}/assets/#g"
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+      - id: deploy
+        uses: actions/deploy-pages@v4
